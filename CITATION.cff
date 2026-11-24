@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below, and credit the data providers listed in README.md."
+title: "Milky Way 3D (Via Lattea 3D): our galaxy seen from outside in 3D, with nebulae, clusters and bright stars in their true positions"
+authors:
+  - family-names: Battistel
+    given-names: Edoardo
+version: "1.6"
+date-released: 2026-11-09
+license: BSD-3-Clause
+repository-code: "https://github.com/EDOKILLER/milky-way-3d"
+keywords:
+  - Milky Way
+  - 3D
+  - WebGL
+  - galactic structure
+  - visualisation
