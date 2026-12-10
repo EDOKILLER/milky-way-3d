@@ -14,6 +14,11 @@ Avvio:  python3 via_lattea.py                   apre la pagina 3D nel browser
         python3 via_lattea.py --prepara         rifà i dati
         python3 via_lattea.py --atlante <cartella>
         python3 via_lattea.py --autotest        prova senza rete
+        python3 via_lattea.py --esporta-chiavetta <cartella> [--solo-miniature]
+                                                versione portatile: pagina che si apre con un
+                                                doppio clic, su Windows e Linux, senza Internet
+        python3 via_lattea.py --importa-lista <file>
+                                                aggiunge la lista scaricata dalla chiavetta
 """
 
 import json
@@ -34,7 +39,7 @@ import dati_atomo as D  # noqa: E402
 import dati_galassia as G  # noqa: E402
 
 NOME = "Via Lattea 3D"
-VERSIONE = "1.4"
+VERSIONE = "1.5"
 COPYRIGHT = "© 2026 Edoardo Battistel"
 FILE_CONFIG = Path.home() / ".via_lattea_3d.json"
 FILE_LISTA = Path.home() / ".lista_da_cercare_fits.json"      # condivisa con Atlante e Ricerca archivi
@@ -147,6 +152,175 @@ def comando_ricerca(o, cfg):
 
 
 # =============================================================================
+# VERSIONE PORTATILE (CHIAVETTA)
+# =============================================================================
+# Una pagina aperta con un doppio clic (file://) non può caricare moduli JavaScript separati né
+# leggere file con fetch: Three.js, OrbitControls e la pagina vengono uniti in un solo script
+# dentro l'HTML, e i dati diventano dati/dati.js (window.DATI). Nessun programma da avviare.
+NOME_CARTELLA_CHIAVETTA = "Via_Lattea_3D"
+NOME_PAGINA_CHIAVETTA = "Apri Via Lattea 3D.html"
+
+
+def _senza_chiusure(js):
+    """Nel testo di uno <script> non devono comparire </script né <!--."""
+    return js.replace("</script", "<\\/script").replace("<!--", "<\\!--")
+
+
+def unisci_script(three_js, orbit_js, app_js):
+    """Three.js + OrbitControls + pagina in un solo script classico (senza import/export)."""
+    import re
+    m = re.search(r"^export\s*\{([^}]*)\}\s*;?\s*$", three_js, re.M)
+    if not m or re.search(r"^\s*(import|export)\b", three_js[:m.start()], re.M):
+        raise ValueError("three.module.js: formato inatteso")
+    nomi = [n.strip() for n in m.group(1).split(",") if n.strip()]
+    if any(" as " in n for n in nomi):
+        raise ValueError("three.module.js: esportazioni con 'as' non gestite")
+    corpo_three = three_js[:m.start()] + three_js[m.end():]
+    m2 = re.search(r"^import\s*\{([^}]*)\}\s*from\s*['\"][^'\"]+['\"]\s*;?", orbit_js, re.M)
+    if not m2:
+        raise ValueError("OrbitControls.js: formato inatteso")
+    nomi_orbit = [n.strip() for n in m2.group(1).split(",") if n.strip()]
+    corpo_orbit = orbit_js[:m2.start()] + orbit_js[m2.end():]
+    corpo_orbit = re.sub(r"^export\s*\{\s*OrbitControls\s*\}\s*;?", "", corpo_orbit, flags=re.M)
+    righe = app_js.split("\n")
+    via = [r for r in righe if re.match(r"^import\b", r)]
+    if len(via) != 2:
+        raise ValueError("pagina: mi aspettavo 2 righe import")
+    corpo_app = "\n".join(r for r in righe if not re.match(r"^import\b", r))
+    return ('const THREE = (() => { "use strict";\n' + corpo_three + "\nreturn { " + ", ".join(nomi) + " };\n})();\n"
+            'const OrbitControls = (() => { "use strict";\nconst { ' + ", ".join(nomi_orbit) + " } = THREE;\n"
+            + corpo_orbit + "\nreturn OrbitControls;\n})();\n"
+            '(() => { "use strict";\n' + corpo_app + "\n})();\n")
+
+
+def pagina_portatile(index_html, script):
+    import re
+    h = re.sub(r'<script type="importmap">.*?</script>\s*', "", index_html, flags=re.S)
+    tag = re.search(r'<script type="module" src="[^"]*app\.js"></script>', h)
+    if not tag:
+        raise ValueError("index.html: non trovo lo script della pagina")
+    nuovo = ('<script src="dati/dati.js"></script>\n'
+             '<script>if (!window.DATI) document.addEventListener("DOMContentLoaded", () => {'
+             ' const e = document.getElementById("stato_car"); if (e) e.textContent ='
+             ' "Non trovo dati/dati.js: tieni la pagina nella sua cartella, accanto a «dati»."; });</script>\n'
+             "<script>\n" + _senza_chiusure(script) + "</script>")
+    return h[:tag.start()] + nuovo + h[tag.end():]
+
+
+LEGGIMI_CHIAVETTA = """VIA LATTEA 3D {versione} - versione portatile
+{riga}
+{copyright}
+
+Per aprirla: doppio clic su «{pagina}».
+Funziona su Windows e Linux (anche su computer vecchi) con un browser recente:
+Chrome, Edge o Firefox. Non serve installare niente e non serve Internet.
+
+Tieni la pagina nella sua cartella, accanto a «dati»: insieme formano il programma.
+Si può copiare tutta la cartella «{cartella}» dove si vuole (anche sul disco).
+
+Cosa c'è: la galassia in 3D, {n_ogg} oggetti con le loro schede e {n_stelle} stelle,
+{n_foto} foto, le frecce per muoversi (Shift + frecce per girare, Pag su / Pag giù per
+salire e scendere, + e - per avvicinarsi).
+
+Differenze dal programma sul computer di casa:
+  - Wikipedia si apre solo se il computer è collegato a Internet.
+  - «Cerca i FITS» non c'è (serve Ricerca archivi FITS e Internet).
+  - La «Lista da cercare» si salva nel browser del computer che stai usando.
+    Con «Scarica la lista» (pannello a sinistra) la salvi in un file; a casa:
+        ViaLattea3D --importa-lista lista_da_cercare_via_lattea.json
+    e gli oggetti compaiono in Ricerca archivi FITS, tendina «Da cercare».
+
+Dati preparati il {creato}; chiavetta creata il {oggi}.
+"""
+
+
+def _dimensione(n):
+    for u in ("byte", "kB", "MB", "GB"):
+        if n < 1024 or u == "GB":
+            return f"{n:.0f} {u}" if u == "byte" else f"{n:.1f} {u}".replace(".", ",")
+        n /= 1024
+
+
+def esporta_chiavetta(atlante, dati, destinazione, solo_miniature=False, cartella_web=None):
+    """Crea <destinazione>/Via_Lattea_3D: pagina + dati, da aprire con un doppio clic."""
+    atlante, dati = Path(atlante), Path(dati)
+    web = Path(cartella_web) if cartella_web else CARTELLA_PROGRAMMA / "web"
+    dest = Path(destinazione).expanduser() / NOME_CARTELLA_CHIAVETTA
+    d = json.loads((dati / "dati.json").read_text(encoding="utf-8"))
+    script = unisci_script((dati / "lib" / "three.module.js").read_text(encoding="utf-8"),
+                           (dati / "lib" / "OrbitControls.js").read_text(encoding="utf-8"),
+                           (web / "app.js").read_text(encoding="utf-8"))
+    html = pagina_portatile((web / "index.html").read_text(encoding="utf-8"), script)
+    # file da copiare: miniature e (se richieste) foto, prima la copia ritagliata
+    F = {c: i for i, c in enumerate(d["campi"])}
+    copie = []
+    for r in d["oggetti"]:
+        if not r[F["foto"]]:
+            continue
+        nome = f"{r[F['id']]}.jpg"
+        if (dati / "mini" / nome).is_file():
+            copie.append((dati / "mini" / nome, dest / "dati" / "mini" / nome))
+        if not solo_miniature:
+            for sorgente in (dati / "foto_pulite" / nome, atlante / "foto" / nome):
+                if sorgente.is_file():
+                    copie.append((sorgente, dest / "dati" / "foto" / nome))
+                    break
+    if solo_miniature:                      # senza foto grandi la scheda mostra la miniatura
+        for r in d["oggetti"]:
+            r[F["foto"]] = r[F["foto"]] if (dati / "mini" / f"{r[F['id']]}.jpg").is_file() else 0
+    totale = sum(a.stat().st_size for a, _ in copie) + len(html) + (dati / "dati.json").stat().st_size
+    print(f"Destinazione: {dest}\nDa copiare: {len(copie)} immagini, in tutto circa {_dimensione(totale)}")
+    dest.mkdir(parents=True, exist_ok=True)
+    libero = shutil.disk_usage(dest).free
+    if libero < totale * 1.05:
+        raise OSError(f"spazio insufficiente: servono {_dimensione(totale)}, liberi {_dimensione(libero)}"
+                      + ("" if solo_miniature else " (prova con --solo-miniature)"))
+    (dest / "dati").mkdir(exist_ok=True)
+    nuove = 0
+    for k, (a, b) in enumerate(copie, 1):
+        b.parent.mkdir(parents=True, exist_ok=True)
+        if not (b.exists() and b.stat().st_size == a.stat().st_size):     # rifatta: copia solo le nuove
+            shutil.copyfile(a, b)
+            nuove += 1
+        if k % 200 == 0 or k == len(copie):
+            print(f"\r   immagini {k}/{len(copie)}   ", end="", flush=True)
+    print()
+    if solo_miniature and (dest / "dati" / "foto").is_dir():
+        shutil.rmtree(dest / "dati" / "foto")
+    (dest / "dati" / "dati.js").write_text("window.DATI = " + json.dumps(d, ensure_ascii=False, separators=(",", ":"))
+                                           + ";\n", encoding="utf-8")
+    (dest / NOME_PAGINA_CHIAVETTA).write_text(html, encoding="utf-8")
+    n_foto = sum(1 for _, b in copie if b.parent.name == "foto")
+    (dest / "LEGGIMI.txt").write_text(LEGGIMI_CHIAVETTA.format(
+        versione=VERSIONE, riga="=" * (len(VERSIONE) + 37), copyright=COPYRIGHT, pagina=NOME_PAGINA_CHIAVETTA,
+        cartella=NOME_CARTELLA_CHIAVETTA, n_ogg=len(d["oggetti"]), n_stelle=len(d["stelle"]),
+        n_foto=n_foto if n_foto else "nessuna (solo miniature),",
+        creato=str(d.get("creato", "?"))[:16], oggi=datetime.now().strftime("%d/%m/%Y %H:%M")),
+        encoding="utf-8", newline="\r\n")                    # leggibile anche nel Blocco note di Windows
+    print(f"Fatto: {nuove} immagini copiate ({len(copie) - nuove} già presenti).\n"
+          f"Sulla chiavetta: doppio clic su «{NOME_PAGINA_CHIAVETTA}».")
+    return dest
+
+
+def importa_lista(file):
+    """Aggiunge alla lista condivisa gli oggetti scaricati dalla versione portatile."""
+    nuovi = json.loads(Path(file).expanduser().read_text(encoding="utf-8"))
+    if not isinstance(nuovi, list):
+        raise ValueError("il file non contiene una lista")
+    lista = leggi_lista()
+    presenti = {x["nome"] for x in lista}
+    aggiunti = 0
+    for o in nuovi:
+        if isinstance(o, dict) and o.get("nome") and o["nome"] not in presenti and "ra" in o and "dec" in o:
+            lista.append({"nome": o["nome"], "ra": round(float(o["ra"]), 6), "dec": round(float(o["dec"]), 6),
+                          "tipo": o.get("tipo", ""), "aggiunto": o.get("aggiunto") or datetime.now().strftime("%Y-%m-%d %H:%M")})
+            presenti.add(o["nome"])
+            aggiunti += 1
+    salva_json(FILE_LISTA, lista)
+    return aggiunti, len(lista)
+
+
+# =============================================================================
 # SERVER LOCALE
 # =============================================================================
 class Gestore(SimpleHTTPRequestHandler):
@@ -241,6 +415,14 @@ def barra(k, tot):
 def main():
     arg = sys.argv[1:]
     cfg = carica_json(FILE_CONFIG, {})
+    if "--importa-lista" in arg:
+        i = arg.index("--importa-lista")
+        try:
+            aggiunti, tot = importa_lista(arg[i + 1])
+            print(f"Lista da cercare: {aggiunti} oggetti aggiunti, {tot} in tutto ({FILE_LISTA}).")
+        except (IndexError, OSError, ValueError) as e:
+            print(f"Non riesco a importare la lista: {e}")
+        return
     if "--atlante" in arg:
         i = arg.index("--atlante")
         cfg["atlante"] = arg[i + 1]
@@ -266,6 +448,16 @@ def main():
         input("Premi Invio per chiudere…")
         return
     scarica_facoltativi(dati / "lib")
+    if "--esporta-chiavetta" in arg:
+        i = arg.index("--esporta-chiavetta")
+        if i + 1 >= len(arg):
+            print("Indica la cartella della chiavetta, per esempio:  --esporta-chiavetta /media/edo/CHIAVETTA")
+            return
+        try:
+            esporta_chiavetta(atlante, dati, arg[i + 1], solo_miniature="--solo-miniature" in arg)
+        except (OSError, ValueError) as e:
+            print(f"\nEsportazione non riuscita: {e}")
+        return
     srv, porta = avvia_server(atlante, dati, cfg)
     url = f"http://127.0.0.1:{porta}/"
     print(f"\nPagina 3D: {url}\n(Il browser si apre da solo. Per chiudere Via Lattea 3D: Ctrl+C qui.)")
@@ -335,6 +527,26 @@ def autotest():
                                  method="POST")
     v(json.loads(urllib.request.urlopen(req).read())["dentro"] is True, "lista da cercare")
     srv.shutdown()
+    # versione portatile: unione degli script ed esportazione (Three.js finto)
+    lib = d / "Via_lattea" / "lib"
+    lib.mkdir(parents=True, exist_ok=True)
+    (lib / "three.module.js").write_text("class Vector3 {}\nconst REVISION = '160';\nexport { REVISION, Vector3 };\n")
+    (lib / "OrbitControls.js").write_text("import {\n\tVector3\n} from './three.module.js';\n"
+                                          "class OrbitControls { constructor() { this.v = new Vector3(); } }\n"
+                                          "export { OrbitControls };\n")
+    try:
+        dest = esporta_chiavetta(d, d / "Via_lattea", d / "chiavetta")
+        pag = (dest / NOME_PAGINA_CHIAVETTA).read_text(encoding="utf-8")
+        v("dati/dati.js" in pag and 'type="module"' not in pag and "importmap" not in pag, "pagina portatile senza moduli")
+        v("const THREE = (() =>" in pag and "return { REVISION, Vector3 }" in pag, "Three.js unito nella pagina")
+        v((dest / "dati" / "dati.js").read_text(encoding="utf-8").startswith("window.DATI = {"), "dati per la chiavetta")
+        v((dest / "dati" / "mini" / "M42.jpg").exists() and (dest / "dati" / "foto" / "M42.jpg").exists(),
+          "miniatura e foto copiate")
+    except Exception as e:
+        v(False, f"versione portatile ({type(e).__name__}: {e})")
+    f = d / "lista_chiavetta.json"
+    f.write_text(json.dumps([{"nome": "M 42", "ra": 83.82, "dec": -5.39}, {"nome": "B 33", "ra": 85.25, "dec": -2.46}]))
+    v(importa_lista(f) == (1, 2), "lista della chiavetta importata (senza doppioni)")
     print("AUTOTEST SUPERATO" if ok else "AUTOTEST FALLITO")
     return d if ok else None
 

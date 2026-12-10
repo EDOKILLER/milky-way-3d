@@ -1,12 +1,18 @@
-// VIA LATTEA 3D 1.4 - pagina 3D
+// VIA LATTEA 3D 1.5 - pagina 3D
 // © 2026 Edoardo Battistel
 // Unità della scena: 1 = 100 anni luce. Centro galattico nell'origine, disco nel piano XZ,
 // polo nord galattico verso +Y. Il Sole sta a R0 dal centro, sull'asse +X.
 // 1.4: frecce direzionali per muoversi nella galassia, Shift + frecce per girare la vista.
+// 1.5: versione portatile (chiavetta): la stessa pagina gira aperta con un doppio clic, senza server
+//      e senza Internet. I dati arrivano da dati/dati.js (window.DATI), la lista sta nel browser.
 import * as THREE from "three";
 import { OrbitControls } from "../lib/OrbitControls.js";
 
 const $ = (s) => document.querySelector(s);
+const PORTATILE = !!window.DATI;              // aperta dalla chiavetta (file://, nessun server)
+const URL_MINI = PORTATILE ? "dati/mini/" : "./mini/";
+const URL_FOTO = PORTATILE ? "dati/foto/" : "./foto/";
+const CHIAVE_LISTA = "via_lattea_3d_lista";
 const UA = 100;                       // anni luce per unità
 const COLORI = {
   "Nebulose a emissione": "#ff6b7d", "Nebulose a riflessione": "#7fd6ff", "Nebulose oscure": "#b39a7c",
@@ -216,7 +222,7 @@ function creaPin(o) {
   d.className = "pin" + (o.speciale ? " speciale" : "");
   const c = o.speciale === "sole" ? "#ffd36b" : o.speciale === "centro" ? "#ffb070" : o.stella ? "#fff6dd" : COLORI[o.gruppo] || "#ccc";
   d.style.setProperty("--c", c);
-  const testa = o.foto ? `<img src="./mini/${encodeURIComponent(o.id)}.jpg" alt="" loading="lazy">`
+  const testa = o.foto ? `<img src="${URL_MINI}${encodeURIComponent(o.id)}.jpg" alt="" loading="lazy">`
     : o.speciale || o.stella ? `<span class="tondo" style="display:flex;align-items:center;justify-content:center;font-size:1.1em;background:transparent">${o.speciale === "sole" ? "☀️" : o.speciale === "centro" ? "⚫" : "✨"}</span>`
     : `<span class="tondo piccolo"></span>`;
   const nome = o.comune && !o.speciale ? o.comune.split(",")[0] : o.nome;
@@ -363,7 +369,8 @@ function linkWiki(o) {
   const b = [];
   if (o.wiki_it) b.push(`<a class="wiki" target="_blank" href="https://it.wikipedia.org/wiki/${encodeURIComponent(o.wiki_it.replace(/ /g, "_"))}">🌐 Wikipedia (italiano)</a>`);
   if (o.wiki_en) b.push(`<a class="wiki" target="_blank" href="https://en.wikipedia.org/wiki/${encodeURIComponent(o.wiki_en.replace(/ /g, "_"))}">🌐 Wikipedia (inglese)</a>`);
-  return b.length ? `<div class="bottoni" style="margin-top:8px">${b.join("")}</div>`
+  const nota = PORTATILE ? `<div style="color:#9aa8c4;font-size:.8em;margin-top:4px">Wikipedia si apre solo se il computer è collegato a Internet.</div>` : "";
+  return b.length ? `<div class="bottoni" style="margin-top:8px">${b.join("")}</div>${nota}`
     : `<div style="color:#9aa8c4;font-size:.85em;margin-top:8px">Nessuna pagina di Wikipedia trovata per questo oggetto.</div>`;
 }
 function seleziona(o) {
@@ -387,7 +394,7 @@ function seleziona(o) {
   } else {
     const p = o.pos, dc = Math.hypot(p.x, p.y, p.z) * UA;
     const nota = o.stato === 2 ? `<div class="nota">⚠️ Distanza non nota: posizione stimata dal tipo di oggetto (${formatoAL(o.al)} è un valore tipico).</div>` : "";
-    html = `${o.foto ? `<img src="./foto/${encodeURIComponent(o.id)}.jpg" alt="">` : ""}
+    html = `${o.foto ? `<img src="${URL_FOTO}${encodeURIComponent(o.id)}.jpg" alt="">` : ""}
       <h3>${o.stella ? "✨ " : ""}${o.nome}</h3><div class="comune">${o.comune || ""}</div>${nota}
       <table>
       <tr><td>Tipo</td><td>${o.tipo}</td></tr>
@@ -402,17 +409,20 @@ function seleziona(o) {
       </table>${linkWiki(o)}
       <div class="bottoni" style="margin-top:6px"><button id="b_vai">🎯 Vai</button>
       ${o.stella ? "" : `<button id="b_lista">${lista.has(o.nome) ? "★ Togli dalla lista" : "⭐ Lista da cercare"}</button>
-      <button id="b_cerca">🔍 Cerca i FITS</button>`}</div>
+      ${PORTATILE ? "" : `<button id="b_cerca">🔍 Cerca i FITS</button>`}`}</div>
       <div id="msg" style="color:#9aa8c4;font-size:.85em;margin-top:6px"></div>`;
   }
   $("#scheda").innerHTML = html;
   $("#b_vai").onclick = () => volaA(o);
   if ($("#b_lista")) $("#b_lista").onclick = async () => {
-    const r = await (await fetch("./api/lista", { method: "POST", body: JSON.stringify(o) })).json();
+    const r = PORTATILE ? commutaListaLocale(o) : await (await fetch("./api/lista", { method: "POST", body: JSON.stringify(o) })).json();
     if (r.errore) { $("#msg").textContent = r.errore; return; }
     r.dentro ? lista.add(o.nome) : lista.delete(o.nome);
     seleziona(o);
-    $("#msg").textContent = r.dentro ? "Aggiunto: lo trovi in Ricerca archivi FITS, tendina «Da cercare»." : "Tolto dalla lista.";
+    $("#msg").textContent = !r.dentro ? "Tolto dalla lista."
+      : PORTATILE ? "Aggiunto. A casa usa «Scarica la lista» (pannello a sinistra) e importala nel programma."
+      : "Aggiunto: lo trovi in Ricerca archivi FITS, tendina «Da cercare».";
+    aggiornaPannelloLista();
   };
   if ($("#b_cerca")) $("#b_cerca").onclick = async () => {
     const r = await (await fetch("./api/cerca", { method: "POST", body: JSON.stringify(o) })).json();
@@ -420,6 +430,48 @@ function seleziona(o) {
   };
 }
 $("#chiudi").onclick = () => { $("#dx").style.display = "none"; selezionato = null; };
+
+// ------------------------------------------------------------------ lista "da cercare" sulla chiavetta
+// Senza server la lista si salva nel browser di questo computer; «Scarica la lista» la salva in un file
+// che a casa si aggiunge alla lista vera con:  ViaLattea3D --importa-lista <file>
+function leggiListaLocale() {
+  try { const d = JSON.parse(localStorage.getItem(CHIAVE_LISTA) || "[]"); return Array.isArray(d) ? d : []; }
+  catch { return []; }
+}
+function commutaListaLocale(o) {
+  const l = leggiListaLocale(), c = l.findIndex((x) => x.nome === o.nome);
+  if (c >= 0) l.splice(c, 1);
+  else {
+    const t = new Date(), z = (n) => String(n).padStart(2, "0");
+    l.push({ nome: o.nome, ra: Math.round(o.ra * 1e6) / 1e6, dec: Math.round(o.dec * 1e6) / 1e6, tipo: o.tipo || "",
+      aggiunto: `${t.getFullYear()}-${z(t.getMonth() + 1)}-${z(t.getDate())} ${z(t.getHours())}:${z(t.getMinutes())}` });
+  }
+  try { localStorage.setItem(CHIAVE_LISTA, JSON.stringify(l)); }
+  catch { return { errore: "Questo browser non permette di salvare la lista (navigazione privata?)." }; }
+  return { dentro: c < 0 };
+}
+function aggiornaPannelloLista() {
+  if (!PORTATILE || !$("#lista_n")) return;
+  const n = leggiListaLocale().length;
+  $("#lista_n").textContent = n ? `${n} oggett${n === 1 ? "o" : "i"} nella lista` : "La lista è vuota";
+  $("#b_scarica").disabled = !n;
+}
+function creaPannelloLista() {
+  if (!PORTATILE) return;
+  const d = document.createElement("div");
+  d.innerHTML = `<h2>Lista da cercare</h2><div id="lista_n" style="color:#9aa8c4;font-size:.85em"></div>
+    <div class="bottoni" style="margin-top:6px"><button id="b_scarica">💾 Scarica la lista</button></div>`;
+  $("#sx").appendChild(d);
+  $("#b_scarica").onclick = () => {
+    const blob = new Blob([JSON.stringify(leggiListaLocale(), null, 1)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "lista_da_cercare_via_lattea.json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  aggiornaPannelloLista();
+}
 
 // ------------------------------------------------------------------ movimenti della camera
 let volo = null;
@@ -603,7 +655,7 @@ function anima(ora) {
 
 // ------------------------------------------------------------------ avvio
 async function avvia() {
-  D = await (await fetch("./dati/dati.json")).json();
+  D = window.DATI || await (await fetch("./dati/dati.json")).json();
   R0 = D.R0 / UA; Z0 = D.Z0 / UA;
   const F = Object.fromEntries(D.campi.map((c, i) => [c, i]));
   oggetti = D.oggetti.map((r) => ({ id: r[F.id], nome: r[F.nome], comune: r[F.nomi_comuni], altri: r[F.altri_nomi],
@@ -646,7 +698,8 @@ async function avvia() {
   $("#n_pin").oninput = () => (ultimoPin = 0);
   scegliPin();
   $("#luce").oninput = (e) => (luce.value = parseFloat(e.target.value));
-  try { lista = new Set(await (await fetch("./api/lista")).json()); } catch { /* lista non disponibile */ }
+  if (PORTATILE) { lista = new Set(leggiListaLocale().map((x) => x.nome)); creaPannelloLista(); }
+  else try { lista = new Set(await (await fetch("./api/lista")).json()); } catch { /* lista non disponibile */ }
   dimensiona();
   addEventListener("resize", dimensiona);
   camera.position.set(420, 620, 680);
