@@ -226,8 +226,18 @@ let ultimoPin = 0, mostrati = [];
 // Quali pin mostrare: si sceglie 3 volte al secondo (prima i più importanti, senza sovrapporsi);
 // la posizione invece si aggiorna a ogni fotogramma, così i pin seguono la galassia che ruota.
 function scegliPin() {
-  const w = innerWidth, h = innerHeight, max = parseInt($("#n_pin").value);
-  const candidati = $("#c_pin").checked ? [SOLE, CENTRO, ...candidatiPin] : [SOLE, CENTRO];
+  // pochi nomi da lontano, sempre di più avvicinandosi: il numero cresce con lo zoom
+  const w = innerWidth, h = innerHeight;
+  const dist = Math.max(camera.position.distanceTo(controlli.target), 0.5);
+  const max = Math.round(Math.min(30, Math.max(3, parseInt($("#n_pin").value) * Math.pow(1000 / dist, 0.4))));
+  // da vicino contano di più gli oggetti vicini alla camera, da lontano solo i più importanti
+  const vicini = dist < 400;
+  let candidati = $("#c_pin").checked ? candidatiPin : [];
+  if (vicini && candidati.length) {
+    candidati = candidati.map((o) => [punteggioPin(o) - 4 * Math.log10(1 + camera.position.distanceTo(mondo(o)) / dist), o])
+      .sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+  }
+  candidati = [SOLE, CENTRO, ...candidati];
   const occupati = [];
   mostrati = [];
   for (const o of candidati) {
@@ -267,6 +277,8 @@ function aggiornaPin(ora) {
   }
 }
 let candidatiPin = [];
+const punteggioPin = (o) => (o.imp || 0) + (o.comune ? 6 : 0) + (/^M \d+$/.test(o.nome) ? 8 : 0) + (o.wiki_it ? 2 : 0) + (o.foto ? 1 : 0)
+  + (o.stella ? 4 - (o.mag || 0) : 0);
 
 // ------------------------------------------------------------------ clic sui punti (oggetti senza pin)
 function trovaPunto(x, y) {
@@ -521,8 +533,7 @@ async function avvia() {
   { const el = document.createElement("div"); el.className = "braccio"; el.textContent = "Braccio di Orione";
     contPin.appendChild(el); etichetteBracci.push({ el, pos: new THREE.Vector3(R0 + 22, 0, 16) }); }
   // i pin: prima gli oggetti con un nome comune, i Messier, i più importanti
-  const punteggio = (o) => (o.imp || 0) + (o.comune ? 6 : 0) + (/^M \d+$/.test(o.nome) ? 8 : 0) + (o.wiki_it ? 2 : 0) + (o.foto ? 1 : 0);
-  candidatiPin = [...oggetti, ...stelle.filter((s) => s.mag < 1.5 || s.al < 12)].sort((a, b) => punteggio(b) - punteggio(a));
+  candidatiPin = [...oggetti, ...stelle.filter((s) => s.mag < 3 || s.al < 20)].sort((a, b) => punteggioPin(b) - punteggioPin(a));
   // caselle dei tipi
   const conteggi = {};
   oggetti.forEach((o) => (conteggi[o.gruppo] = (conteggi[o.gruppo] || 0) + 1));
