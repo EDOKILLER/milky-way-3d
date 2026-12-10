@@ -1,0 +1,68 @@
+VIA LATTEA 3D 1.0 - la nostra galassia in 3D, con i suoi oggetti
+================================================================
+© 2026 Edoardo Battistel
+
+La Via Lattea vista da fuori, in 3D, che ruota piano su se stessa. Nebulose,
+ammassi, resti di supernova e stelle luminose stanno nella loro posizione vera
+nella galassia (dalla direzione nel cielo e dalla distanza), con un pin con la
+foto e il nome. Clic su un pin: foto, dati e link a Wikipedia (solo se la
+pagina esiste).
+
+Nessuno ha mai fotografato la Via Lattea da fuori (ci siamo dentro): l'immagine
+è una ricostruzione con circa 150.000 punti luminosi che segue la forma misurata
+dagli astronomi: barra centrale lunga circa 20.000 anni luce, rigonfiamento di
+stelle vecchie, quattro bracci a spirale (Perseo, Sagittario-Carena,
+Scudo-Centauro, Norma ed Esterno), il braccio di Orione dove sta il Sole, a
+circa 26.000 anni luce dal centro.
+
+Usa il database e le foto dell'ATLANTE CELESTE (deve essere già creato).
+
+File
+----
+  via_lattea.py      il programma (prepara i dati, avvia il server locale, apre il browser)
+  dati_galassia.py   oggetti della galassia, coordinate galattiche, Wikipedia, miniature
+  dati_atomo.py      distanze (lo stesso di Atomo Celeste)
+  web/               la pagina 3D
+
+Avvio (Ubuntu)
+--------------
+  cd ~/Claude/Astropy/programma_via_lattea/versione_1.0
+  python3 via_lattea.py
+La prima volta prepara i dati (serve Internet, alcuni minuti): riusa le
+distanze già scaricate per Atomo Celeste, chiede a Wikidata quali oggetti hanno
+una pagina di Wikipedia, crea le miniature dei pin (togliendo dalle foto le
+zone bianche o nere senza dati). Poi apre il browser da solo; le volte
+successive parte subito e funziona anche senza Internet (Wikipedia a parte).
+Per chiudere: Ctrl+C nel terminale.
+Altre opzioni: --prepara (rifà i dati), --wikidata (con --prepara: riscarica
+anche distanze e pagine di Wikipedia), --atlante <cartella>.
+
+Quali oggetti
+-------------
+  Solo quelli della nostra galassia: niente galassie, niente oggetti con un
+  redshift, niente ammassi e nebulose che stanno dentro altre galassie (Nubi di
+  Magellano, M 31, M 33…). Gli oggetti senza distanza misurata stanno alla
+  distanza tipica del loro tipo, e la scheda lo dice con un riquadro giallo.
+  Stelle: quelle luminose con la distanza misurata (parallasse).
+
+La pagina
+---------
+  Vista:      ☀️ Sole (ruota attorno a noi)  🎯 Centro  ⬆️ Dall'alto  ↔️ Di taglio
+  Rotazione:  ⏸ Ferma / ▶ Fai ruotare (un giro ogni 4 minuti; quello vero dura
+              circa 230 milioni di anni). La camera segue l'oggetto scelto.
+  Pin:        foto + nome; prima i più importanti (Messier, nomi comuni, con
+              Wikipedia); "Quanti pin" ne mostra di più o di meno; i pin non
+              si sovrappongono. Gli altri oggetti sono punti colorati,
+              cliccabili anche loro.
+  Scheda:     foto, tipo, distanza dalla Terra e dal centro galattico, altezza
+              sopra o sotto il disco, costellazione, coordinate galattiche,
+              Wikipedia (italiano e/o inglese, se la pagina esiste),
+              ⭐ Lista da cercare, 🔍 Cerca i FITS, 🎯 Vai.
+  Muoversi:   trascina per ruotare, rotellina per avvicinarti; oppure i
+              pulsanti in basso a destra (si tengono premuti) e i tasti + −.
+  Mostra:     tipi di oggetti, stelle, pin, nomi dei bracci, solo distanze
+              misurate; luminosità della galassia.
+
+Crediti: Wikidata e Wikipedia; HEASARC (NASA); Yale Bright Star Catalogue;
+Three.js; forma della galassia dalle misure di Reid et al. e altri; foto DSS e
+Pan-STARRS dell'Atlante Celeste.
