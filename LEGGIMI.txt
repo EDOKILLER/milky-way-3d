@@ -1,4 +1,4 @@
-VIA LATTEA 3D 1.0 - la nostra galassia in 3D, con i suoi oggetti
+VIA LATTEA 3D 1.1 - la nostra galassia in 3D, con i suoi oggetti
 ================================================================
 © 2026 Edoardo Battistel
 
@@ -17,6 +17,14 @@ circa 26.000 anni luce dal centro.
 
 Usa il database e le foto dell'ATLANTE CELESTE (deve essere già creato).
 
+Novità della 1.1
+----------------
+  - Rotazione molto più lenta (un giro ogni 40 minuti): si vede appena.
+  - Ogni pin finisce con un anello che sta esattamente sull'oggetto; lo stelo
+    è più corto, così il nome resta vicino al suo oggetto.
+  - I pin seguono la galassia a ogni fotogramma (prima restavano un po' indietro).
+  - I nomi dei bracci stanno dove il braccio è più denso, uno per quadrante.
+
 File
 ----
   via_lattea.py      il programma (prepara i dati, avvia il server locale, apre il browser)
@@ -26,7 +34,7 @@ File
 
 Avvio (Ubuntu)
 --------------
-  cd ~/Claude/Astropy/programma_via_lattea/versione_1.0
+  cd ~/Claude/Astropy/programma_via_lattea/versione_1.1
   python3 via_lattea.py
 La prima volta prepara i dati (serve Internet, alcuni minuti): riusa le
 distanze già scaricate per Atomo Celeste, chiede a Wikidata quali oggetti hanno
@@ -48,7 +56,7 @@ Quali oggetti
 La pagina
 ---------
   Vista:      ☀️ Sole (ruota attorno a noi)  🎯 Centro  ⬆️ Dall'alto  ↔️ Di taglio
-  Rotazione:  ⏸ Ferma / ▶ Fai ruotare (un giro ogni 4 minuti; quello vero dura
+  Rotazione:  ⏸ Ferma / ▶ Fai ruotare (un giro ogni 40 minuti; quello vero dura
               circa 230 milioni di anni). La camera segue l'oggetto scelto.
   Pin:        foto + nome; prima i più importanti (Messier, nomi comuni, con
               Wikipedia); "Quanti pin" ne mostra di più o di meno; i pin non

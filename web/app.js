@@ -55,6 +55,18 @@ const BRACCI = [
   { nome: "Braccio di Norma ed Esterno", j: 2, peso: 0.8 },
   { nome: "Braccio dello Scudo-Centauro", j: 3, peso: 1.2 },
 ];
+// dove scrivere il nome di un braccio: nella parte densa (raggio 170-330), a un azimut
+// diverso per ogni braccio, così i nomi non si sovrappongono e non coprono il Sole o il centro
+function raggioEtichetta(j) {
+  const obiettivo = [-2.36, 0.79, 2.36, -0.79][j];   // un braccio per quadrante, a 45° dal Sole
+  let migliore = 250, scarto = Infinity;
+  for (let n = -4; n <= 4; n++) {
+    const phi = obiettivo + 2 * Math.PI * n;
+    const r = 0.805 * R0 * Math.exp(PASSO * ((Math.PI / 2) * j - phi));
+    if (r >= 140 && r <= 430 && Math.abs(r - 250) < scarto) { scarto = Math.abs(r - 250); migliore = r; }
+  }
+  return migliore;
+}
 function puntoBraccio(j, r) {        // azimut (rispetto alla direzione del Sole) del braccio j al raggio r
   const phi = (Math.PI / 2) * j - Math.log(r / (0.805 * R0)) / PASSO;
   return new THREE.Vector3(r * Math.cos(phi), 0, -r * Math.sin(phi));
@@ -210,38 +222,44 @@ function creaPin(o) {
   d.ondblclick = (e) => { e.stopPropagation(); seleziona(o); volaA(o); };
   return d;
 }
-let ultimoPin = 0;
-function aggiornaPin(ora) {
-  if (ora - ultimoPin < 90) return;
-  ultimoPin = ora;
+let ultimoPin = 0, mostrati = [];
+// Quali pin mostrare: si sceglie 3 volte al secondo (prima i più importanti, senza sovrapporsi);
+// la posizione invece si aggiorna a ogni fotogramma, così i pin seguono la galassia che ruota.
+function scegliPin() {
   const w = innerWidth, h = innerHeight, max = parseInt($("#n_pin").value);
-  const mostrare = [];
-  const attivi = $("#c_pin").checked;
-  const candidati = attivi ? [SOLE, CENTRO, ...candidatiPin] : [SOLE, CENTRO];
+  const candidati = $("#c_pin").checked ? [SOLE, CENTRO, ...candidatiPin] : [SOLE, CENTRO];
   const occupati = [];
+  mostrati = [];
   for (const o of candidati) {
-    if (mostrare.length >= max + 2) break;
+    if (mostrati.length >= max + 2) break;
     if (!visibile(o)) continue;
-    const p = mondo(o), s = schermo(p);
-    if (!s || s[0] < 20 || s[1] < 50 || s[0] > w - 20 || s[1] > h) continue;
+    const s = schermo(mondo(o));
+    if (!s || s[0] < 20 || s[1] < 60 || s[0] > w - 20 || s[1] > h) continue;
     const testo = o.speciale === "sole" ? "Sole · noi siamo qui" : o.speciale ? o.nome : (o.comune || o.nome).split(",")[0];
     const larg = 46 + 8.2 * testo.length;
-    const box = [s[0] - larg / 2, s[1] - 70, s[0] + larg / 2, s[1] - 26];
+    const box = [s[0] - larg / 2, s[1] - 62, s[0] + larg / 2, s[1] - 18];
     if (!o.speciale && occupati.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
     occupati.push(box);
-    mostrare.push([o, s]);
+    mostrati.push(o);
   }
   const usati = new Set();
-  for (const [o, s] of mostrare) {
+  for (const o of mostrati) {
     if (!o.el) o.el = creaPin(o);
     if (!o.el.parentNode) contPin.appendChild(o.el);
-    o.el.style.left = s[0] + "px";
-    o.el.style.top = (s[1] + 3) + "px";
-    o.el.classList.toggle("scelto", o === selezionato);
     usati.add(o.el);
   }
   for (const el of [...contPin.children]) if (!usati.has(el) && el.classList.contains("pin")) el.remove();
-  // nomi dei bracci
+}
+function aggiornaPin(ora) {
+  if (ora - ultimoPin > 300) { ultimoPin = ora; scegliPin(); }
+  for (const o of mostrati) {
+    const s = schermo(mondo(o));
+    if (!s) { o.el.style.display = "none"; continue; }
+    o.el.style.display = "flex";
+    o.el.style.left = s[0] + "px";
+    o.el.style.top = (s[1] + 8) + "px";          // il centro dell'anello sta esattamente sull'oggetto
+    o.el.classList.toggle("scelto", o === selezionato);
+  }
   for (const e of etichetteBracci) {
     const s = $("#c_bracci").checked ? schermo(galassia.localToWorld(e.pos.clone())) : null;
     e.el.style.display = s ? "block" : "none";
@@ -446,7 +464,7 @@ function applicaFiltri() {
 // ------------------------------------------------------------------ ciclo
 let ultimo = performance.now();
 const liscio = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-const VEL_ROT = (2 * Math.PI) / 240;        // un giro ogni 4 minuti (in realtà 230 milioni di anni)
+const VEL_ROT = (2 * Math.PI) / 2400;       // un giro ogni 40 minuti: appena percettibile (in realtà 230 milioni di anni)
 let matGalassia;
 function anima(ora) {
   const dt = Math.min(0.1, (ora - ultimo) / 1000);
@@ -498,7 +516,7 @@ async function avvia() {
     el.className = "braccio";
     el.textContent = br.nome;
     contPin.appendChild(el);
-    etichetteBracci.push({ el, pos: puntoBraccio(br.j, 360 + 40 * br.j) });
+    etichetteBracci.push({ el, pos: puntoBraccio(br.j, raggioEtichetta(br.j)) });
   }
   { const el = document.createElement("div"); el.className = "braccio"; el.textContent = "Braccio di Orione";
     contPin.appendChild(el); etichetteBracci.push({ el, pos: new THREE.Vector3(R0 + 22, 0, 16) }); }
@@ -518,6 +536,7 @@ async function avvia() {
   }
   ["#c_stelle", "#c_pin", "#c_bracci", "#c_misurate"].forEach((s) => ($(s).onchange = applicaFiltri));
   $("#n_pin").oninput = () => (ultimoPin = 0);
+  scegliPin();
   $("#luce").oninput = (e) => (luce.value = parseFloat(e.target.value));
   try { lista = new Set(await (await fetch("./api/lista")).json()); } catch { /* lista non disponibile */ }
   dimensiona();

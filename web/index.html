@@ -57,8 +57,10 @@
   .pin .testa img, .pin .testa .tondo { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex: none;
     background: var(--c); }
   .pin .testa .tondo.piccolo { width: 14px; height: 14px; margin: 8px 2px 8px 6px; box-shadow: 0 0 6px var(--c); }
-  .pin .stelo { width: 2px; height: 22px; background: linear-gradient(var(--c), transparent); }
-  .pin .punta { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); margin-top: -3px; }
+  .pin .stelo { width: 2px; height: 12px; background: var(--c); }
+  .pin .punta { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--c); box-shadow: 0 0 6px var(--c);
+    display: flex; align-items: center; justify-content: center; }
+  .pin .punta::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--c); }
   .pin:hover .testa { background: #1b2742; }
   .pin.scelto .testa { border-color: var(--oro); box-shadow: 0 0 12px var(--oro); }
   .pin.speciale .testa { font-size: .86em; font-weight: 600; }
