@@ -40,7 +40,9 @@ const galassia = new THREE.Group();          // tutto ciò che ruota con la gala
 scena.add(galassia);
 const luce = { value: 1 };
 function dimensiona() {
-  renderer.setSize(innerWidth, innerHeight, false);
+  // la grandezza mostrata deve essere quella della finestra anche con lo schermo ingrandito
+  // (125 %, 150 %…): altrimenti il disegno risulta più grande e i nomi non coincidono
+  renderer.setSize(innerWidth, innerHeight, true);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
@@ -260,8 +262,39 @@ function scegliPin() {
   }
   for (const el of [...contPin.children]) if (!usati.has(el) && el.classList.contains("pin")) el.remove();
 }
+// linee verticali: dal punto sul piano della galassia all'oggetto (per chi sta sopra o sotto il disco)
+const lineePiano = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({
+  vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false }));
+lineePiano.frustumCulled = false;
+const piedi = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
+  vertexShader: `attribute vec3 colore; varying vec3 vC; void main() { vC = colore; gl_PointSize = 7.0;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `varying vec3 vC; void main() { float r = length(gl_PointCoord - 0.5); if (r > 0.5 || r < 0.28) discard;
+    gl_FragColor = vec4(vC, 0.8); }`,
+  transparent: true, depthWrite: false }));
+piedi.frustumCulled = false;
+function aggiornaLineePiano() {
+  const pos = [], col = [], pp = [], pc = [];
+  for (const o of mostrati) {
+    if (o.speciale || Math.abs(o.pos.y) < 1.5) continue;      // meno di 150 anni luce dal piano: niente linea
+    const c = new THREE.Color(o.stella ? "#fff6dd" : COLORI[o.gruppo] || "#ccc");
+    pos.push(o.pos.x, 0, o.pos.z, o.pos.x, o.pos.y, o.pos.z);
+    col.push(c.r * 0.5, c.g * 0.5, c.b * 0.5, c.r, c.g, c.b);
+    pp.push(o.pos.x, 0, o.pos.z);
+    pc.push(c.r, c.g, c.b);
+  }
+  lineePiano.geometry.dispose();
+  lineePiano.geometry = new THREE.BufferGeometry();
+  lineePiano.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  lineePiano.geometry.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  piedi.geometry.dispose();
+  piedi.geometry = new THREE.BufferGeometry();
+  piedi.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pp, 3));
+  piedi.geometry.setAttribute("colore", new THREE.Float32BufferAttribute(pc, 3));
+  lineePiano.visible = piedi.visible = $("#c_linee").checked;
+}
 function aggiornaPin(ora) {
-  if (ora - ultimoPin > 300) { ultimoPin = ora; scegliPin(); }
+  if (ora - ultimoPin > 300) { ultimoPin = ora; scegliPin(); aggiornaLineePiano(); }
   for (const o of mostrati) {
     const s = schermo(mondo(o));
     if (!s) { o.el.style.display = "none"; continue; }
@@ -523,6 +556,8 @@ async function avvia() {
   CENTRO.pos = new THREE.Vector3(0, 0, 0);
   matGalassia = creaGalassia();
   creaOggetti();
+  galassia.add(lineePiano);
+  galassia.add(piedi);
   for (const br of BRACCI) {
     const el = document.createElement("div");
     el.className = "braccio";
@@ -545,7 +580,7 @@ async function avvia() {
     l.querySelector("input").onchange = (e) => { e.target.checked ? gruppiAttivi.add(g) : gruppiAttivi.delete(g); applicaFiltri(); };
     $("#gruppi").appendChild(l);
   }
-  ["#c_stelle", "#c_pin", "#c_bracci", "#c_misurate"].forEach((s) => ($(s).onchange = applicaFiltri));
+  ["#c_stelle", "#c_pin", "#c_bracci", "#c_misurate", "#c_linee"].forEach((s) => ($(s).onchange = applicaFiltri));
   $("#n_pin").oninput = () => (ultimoPin = 0);
   scegliPin();
   $("#luce").oninput = (e) => (luce.value = parseFloat(e.target.value));

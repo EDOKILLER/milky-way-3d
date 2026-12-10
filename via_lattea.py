@@ -34,7 +34,7 @@ import dati_atomo as D  # noqa: E402
 import dati_galassia as G  # noqa: E402
 
 NOME = "Via Lattea 3D"
-VERSIONE = "1.2"
+VERSIONE = "1.3"
 COPYRIGHT = "© 2026 Edoardo Battistel"
 FILE_CONFIG = Path.home() / ".via_lattea_3d.json"
 FILE_LISTA = Path.home() / ".lista_da_cercare_fits.json"      # condivisa con Atlante e Ricerca archivi

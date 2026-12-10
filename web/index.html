@@ -12,7 +12,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--testo); overflow: hidden;
     font: var(--base)/1.4 "Segoe UI", "Ubuntu", "Noto Sans", system-ui, sans-serif; }
-  #scena { position: fixed; inset: 0; display: block; }
+  #scena { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; display: block; }
   .pannello { position: fixed; background: var(--pannello); border: 1px solid var(--bordo); border-radius: 12px;
     backdrop-filter: blur(6px); }
   #sx { top: 12px; left: 12px; width: 330px; max-height: calc(100% - 24px); overflow-y: auto; padding: 14px 16px; z-index: 4; }
@@ -108,6 +108,7 @@
   <label class="casella"><input type="checkbox" id="c_stelle" checked> ✨ Stelle luminose</label>
   <label class="casella"><input type="checkbox" id="c_pin" checked> 📍 Pin con i nomi</label>
   <label class="casella"><input type="checkbox" id="c_bracci" checked> Nomi dei bracci</label>
+  <label class="casella"><input type="checkbox" id="c_linee" checked> Linee verso il piano della galassia</label>
   <label class="casella"><input type="checkbox" id="c_misurate"> Solo distanze misurate</label>
   <h2>Quantità di nomi</h2>
   <input type="range" id="n_pin" min="2" max="30" step="1" value="8">
