@@ -1,7 +1,8 @@
-// VIA LATTEA 3D 1.0 - pagina 3D
+// VIA LATTEA 3D 1.4 - pagina 3D
 // © 2026 Edoardo Battistel
 // Unità della scena: 1 = 100 anni luce. Centro galattico nell'origine, disco nel piano XZ,
 // polo nord galattico verso +Y. Il Sole sta a R0 dal centro, sull'asse +X.
+// 1.4: frecce direzionali per muoversi nella galassia, Shift + frecce per girare la vista.
 import * as THREE from "three";
 import { OrbitControls } from "../lib/OrbitControls.js";
 
@@ -448,34 +449,95 @@ $("#ruota").onclick = () => {
   $("#ruota").classList.toggle("attivo", rotazione);
 };
 
-// pulsanti per il portatile senza mouse (tenere premuto) e tasti + −
+// pulsanti per il portatile senza mouse (tenere premuto) e tastiera:
+//   frecce            = muoversi nella galassia (avanti, indietro, a sinistra, a destra)
+//   Shift + frecce    = girare la vista attorno al punto guardato (come i pulsanti ◀ ▶ ▲ ▼)
+//   PagSu / PagGiù    = salire / scendere rispetto al piano della galassia
+//   + −               = avvicinarsi / allontanarsi
 const premuti = new Set();
 document.querySelectorAll("#comandi button[data-c]").forEach((b) => {
   const c = b.dataset.c;
   b.addEventListener("pointerdown", (e) => { e.preventDefault(); premuti.add(c); b.classList.add("attivo"); });
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => { premuti.delete(c); b.classList.remove("attivo"); });
 });
+const FRECCE = {                                // tasto: [movimento, rotazione con Shift]
+  ArrowUp: ["avanti", "su"], ArrowDown: ["indietro", "giu"],
+  ArrowLeft: ["sinistra", "sx"], ArrowRight: ["destra", "dx"],
+};
+const tastiera = new Set();                     // comandi tenuti premuti sulla tastiera
+function scrivendo(e) {
+  const t = e.target, tag = t && t.tagName;
+  return tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)
+    || (tag === "INPUT" && !["checkbox", "radio", "button", "range"].includes(t.type));
+}
 addEventListener("keydown", (e) => {
-  if (e.target.tagName === "INPUT") return;
-  if (e.key === "+" || e.key === "=") premuti.add("piu");
-  if (e.key === "-") premuti.add("meno");
+  if (scrivendo(e)) return;
+  if (e.key === "+" || e.key === "=") tastiera.add("piu");
+  if (e.key === "-") tastiera.add("meno");
+  if (e.key === "PageUp") { tastiera.add("alza"); e.preventDefault(); }
+  if (e.key === "PageDown") { tastiera.add("abbassa"); e.preventDefault(); }
+  const f = FRECCE[e.key];
+  if (f) {
+    e.preventDefault();                         // niente scorrimento della pagina
+    tastiera.delete(f[0]); tastiera.delete(f[1]);
+    tastiera.add(e.shiftKey ? f[1] : f[0]);
+  }
 });
-addEventListener("keyup", (e) => { if (e.key === "+" || e.key === "=") premuti.delete("piu"); if (e.key === "-") premuti.delete("meno"); });
+addEventListener("keyup", (e) => {
+  if (e.key === "+" || e.key === "=") tastiera.delete("piu");
+  if (e.key === "-") tastiera.delete("meno");
+  if (e.key === "PageUp") tastiera.delete("alza");
+  if (e.key === "PageDown") tastiera.delete("abbassa");
+  const f = FRECCE[e.key];
+  if (f) { tastiera.delete(f[0]); tastiera.delete(f[1]); }
+});
+addEventListener("blur", () => tastiera.clear());   // finestra lasciata con un tasto premuto
+const comando = (c) => premuti.has(c) || tastiera.has(c);
+const SPOSTAMENTI = ["avanti", "indietro", "sinistra", "destra", "alza", "abbassa"];
 function muoviPulsanti(dt) {
-  if (!premuti.size) return;
-  const t = controlli.target, rel = camera.position.clone().sub(t);
-  if (premuti.has("piu")) rel.multiplyScalar(Math.pow(0.35, dt));
-  if (premuti.has("meno")) rel.multiplyScalar(Math.pow(1 / 0.35, dt));
+  if (!premuti.size && !tastiera.size) return;
+  const t = controlli.target;
+  // spostamento: camera e punto guardato si muovono insieme, sul piano della galassia;
+  // la velocità dipende dalla distanza (da vicino piano, da lontano veloce)
+  if (SPOSTAMENTI.some(comando)) {
+    const dist = camera.position.distanceTo(t);
+    const passo = Math.max(dist, 2) * 0.9 * dt;
+    const avanti = t.clone().sub(camera.position).setY(0);
+    if (avanti.lengthSq() < 1e-6 * dist * dist) {           // vista dall'alto: "avanti" è il su dello schermo
+      avanti.copy(new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion)).setY(0);
+      if (camera.position.y < t.y) avanti.negate();
+    }
+    avanti.normalize();
+    const destra = new THREE.Vector3().crossVectors(avanti, new THREE.Vector3(0, 1, 0)).normalize();
+    const d = new THREE.Vector3();
+    if (comando("avanti")) d.add(avanti);
+    if (comando("indietro")) d.sub(avanti);
+    if (comando("destra")) d.add(destra);
+    if (comando("sinistra")) d.sub(destra);
+    if (comando("alza")) d.y += 1;
+    if (comando("abbassa")) d.y -= 1;
+    if (d.lengthSq() > 0) {
+      d.normalize().multiplyScalar(passo);
+      camera.position.add(d);
+      t.add(d);
+      volo = null;
+      // da qui in poi la camera segue questo punto mentre la galassia ruota (non più l'oggetto scelto)
+      seguito = { pos: galassia.worldToLocal(t.clone()) };
+      ["#v_sole", "#v_centro", "#v_alto", "#v_lato"].forEach((s) => $(s).classList.remove("attivo"));
+    }
+  }
+  const rel = camera.position.clone().sub(t);
+  if (comando("piu")) rel.multiplyScalar(Math.pow(0.35, dt));
+  if (comando("meno")) rel.multiplyScalar(Math.pow(1 / 0.35, dt));
   const sph = new THREE.Spherical().setFromVector3(rel);
-  if (premuti.has("sx")) sph.theta -= dt * 0.9;
-  if (premuti.has("dx")) sph.theta += dt * 0.9;
-  if (premuti.has("su")) sph.phi = Math.max(0.03, sph.phi - dt * 0.9);
-  if (premuti.has("giu")) sph.phi = Math.min(Math.PI - 0.03, sph.phi + dt * 0.9);
+  if (comando("sx")) sph.theta -= dt * 0.9;
+  if (comando("dx")) sph.theta += dt * 0.9;
+  if (comando("su")) sph.phi = Math.max(0.03, sph.phi - dt * 0.9);
+  if (comando("giu")) sph.phi = Math.min(Math.PI - 0.03, sph.phi + dt * 0.9);
   sph.radius = Math.min(Math.max(sph.radius, controlli.minDistance), controlli.maxDistance);
   camera.position.copy(t).add(new THREE.Vector3().setFromSpherical(sph));
   camera.lookAt(t);
 }
-
 // ------------------------------------------------------------------ ricerca
 const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[\s\-_.]+/g, "");
 $("#cerca").addEventListener("input", () => {
