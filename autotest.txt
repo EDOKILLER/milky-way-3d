@@ -1,0 +1,39 @@
+[ok] centro galattico in coordinate galattiche (l=0.00, b=0.00)
+[ok] polo nord galattico (b=90.00)
+Distanze da Wikidata già scaricate: 2
+HEASARC globclust: 0 oggetti con distanza
+HEASARC mwsc: 0 oggetti con distanza
+HEASARC openclust: 0 oggetti con distanza
+HEASARC zcat: 0 oggetti con distanza
+Oggetti della nostra galassia: 2 (su 4 dell'Atlante)
+Stelle: 8
+Wikipedia: controllo 8 nomi su Wikidata…
+   richiesta 1: OSError
+
+Wikipedia: 0 oggetti con una pagina
+   miniature 0/1   
+Miniature: 1
+Pronto: 2 oggetti (1 con distanza misurata, 0 con Wikipedia), 8 stelle, in 0.0 minuti
+[ok] M 42 nella galassia, distanza misurata
+[ok] M 31 esclusa (è un'altra galassia)
+[ok] Tarantola esclusa (sta nella Grande Nube di Magellano)
+[ok] nebulosa oscura con distanza stimata
+[ok] miniatura del pin
+[ok] pagina servita
+[ok] miniatura servita
+[ok] icona della pagina servita
+[ok] programma già aperto riconosciuto
+[ok] lista da cercare
+Destinazione: /tmp/vialattea_lugha7pf/chiavetta/Via_Lattea_3D
+Da copiare: 2 immagini, in tutto circa 288,5 kB
+   immagini 2/2   
+Fatto: 2 immagini copiate (0 già presenti).
+Sulla chiavetta: doppio clic su «Apri Via Lattea 3D.html».
+[ok] pagina portatile senza moduli
+[ok] Three.js unito nella pagina
+[ok] dati per la chiavetta
+[ok] icona dentro la pagina della chiavetta
+[ok] icona .ico nella cartella dati
+[ok] miniatura e foto copiate
+[ok] lista della chiavetta importata (senza doppioni)
+AUTOTEST SUPERATO

@@ -1,4 +1,4 @@
-VIA LATTEA 3D 1.5 - la nostra galassia in 3D, con i suoi oggetti
+VIA LATTEA 3D 1.6 - la nostra galassia in 3D, con i suoi oggetti
 ================================================================
 © 2026 Edoardo Battistel
 
@@ -16,6 +16,22 @@ Scudo-Centauro, Norma ed Esterno), il braccio di Orione dove sta il Sole, a
 circa 26.000 anni luce dal centro.
 
 Usa il database e le foto dell'ATLANTE CELESTE (deve essere già creato).
+
+Novità della 1.6: icona
+----------------------
+  - Icona propria: la Via Lattea vista un po' dall'alto, con il pin d'oro del
+    Sole nel braccio di Orione, su fondo nero caldo.
+  - Compilazione con  bash crea_eseguibile_ubuntu.sh : eseguibile in
+    ~/.local/bin/ViaLattea3D, icona nel menu delle applicazioni e sulla
+    Scrivania (la prima volta: tasto destro -> "Consenti avvio").
+    Su Windows 11: doppio clic su crea_eseguibile_windows.bat (.exe con
+    l'icona e collegamento sul Desktop).
+  - Chiavetta: l'icona sta dentro la pagina (scheda del browser e schermata di
+    caricamento) e diventa anche l'icona della chiavetta (autorun.inf per
+    Windows, .xdg-volume-info per Linux; si vede dopo averla tolta e rimessa).
+    Un file .html nel gestore dei file mostra sempre l'icona del browser:
+    quella non si può cambiare.
+  - Se Via Lattea 3D è già aperta, un secondo avvio riapre solo la pagina.
 
 Novità della 1.5: versione portatile su chiavetta
 --------------------------------------------------
@@ -68,11 +84,14 @@ File
   via_lattea.py      il programma (prepara i dati, avvia il server locale, apre il browser)
   dati_galassia.py   oggetti della galassia, coordinate galattiche, Wikipedia, miniature
   dati_atomo.py      distanze (lo stesso di Atomo Celeste)
-  web/               la pagina 3D
+  web/               la pagina 3D e le icone (icona.png, via_lattea.png, via_lattea.ico)
+  crea_eseguibile_ubuntu.sh    eseguibile + icona nel menu e sulla Scrivania
+  crea_eseguibile_windows.bat  ViaLattea3D.exe con l'icona (Windows 11)
+  crea_icona.py      come è stata disegnata l'icona
 
 Avvio (Ubuntu)
 --------------
-  cd ~/Claude/Astropy/programma_via_lattea/versione_1.5
+  cd ~/Claude/Astropy/programma_via_lattea/versione_1.6
   python3 via_lattea.py
 La prima volta prepara i dati (serve Internet, alcuni minuti): riusa le
 distanze già scaricate per Atomo Celeste, chiede a Wikidata quali oggetti hanno

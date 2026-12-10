@@ -10,7 +10,8 @@ che ruota piano; nebulose, ammassi, resti di supernova e stelle nella loro
 posizione vera, con i pin dei nomi. Clic su un pin: foto, dati e Wikipedia.
 Usa il database e le foto dell'Atlante Celeste.
 
-Avvio:  python3 via_lattea.py                   apre la pagina 3D nel browser
+Avvio:  ViaLattea3D (icona sulla Scrivania o nel menu, dopo crea_eseguibile_ubuntu.sh)
+        python3 via_lattea.py                   apre la pagina 3D nel browser
         python3 via_lattea.py --prepara         rifà i dati
         python3 via_lattea.py --atlante <cartella>
         python3 via_lattea.py --autotest        prova senza rete
@@ -39,7 +40,7 @@ import dati_atomo as D  # noqa: E402
 import dati_galassia as G  # noqa: E402
 
 NOME = "Via Lattea 3D"
-VERSIONE = "1.5"
+VERSIONE = "1.6"
 COPYRIGHT = "© 2026 Edoardo Battistel"
 FILE_CONFIG = Path.home() / ".via_lattea_3d.json"
 FILE_LISTA = Path.home() / ".lista_da_cercare_fits.json"      # condivisa con Atlante e Ricerca archivi
@@ -50,6 +51,46 @@ FILE_THREE = {
     "OrbitControls.js": f"https://cdn.jsdelivr.net/npm/three@{VERSIONE_THREE}/examples/jsm/controls/OrbitControls.js",
 }
 PORTA = 8785
+
+
+def ambiente_pulito():
+    """Ambiente per i programmi esterni (browser, Ricerca archivi FITS).
+    L'eseguibile di PyInstaller cambia LD_LIBRARY_PATH: il browser lanciato con quello
+    può non partire. Si rimette il valore originale."""
+    env = dict(os.environ)
+    if getattr(sys, "frozen", False):
+        for k in ("LD_LIBRARY_PATH", "LD_PRELOAD"):
+            orig = env.pop(k + "_ORIG", None)
+            if orig is not None:
+                env[k] = orig
+            else:
+                env.pop(k, None)
+    return env
+
+
+def apri_browser(url):
+    """Apre la pagina nel browser predefinito (con l'ambiente originale)."""
+    if sys.platform.startswith("linux") and shutil.which("xdg-open"):
+        try:
+            subprocess.Popen(["xdg-open", url], env=ambiente_pulito(), start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        except OSError:
+            pass
+    webbrowser.open(url)
+
+
+def gia_aperto():
+    """Se Via Lattea 3D è già in funzione, restituisce l'indirizzo della sua pagina."""
+    import urllib.request
+    for porta in range(PORTA, PORTA + 20):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{porta}/api/info", timeout=0.5) as r:
+                if json.loads(r.read()).get("nome") == NOME:
+                    return f"http://127.0.0.1:{porta}/"
+        except Exception:
+            continue
+    return None
 
 
 def carica_json(p, predefinito):
@@ -193,9 +234,15 @@ def unisci_script(three_js, orbit_js, app_js):
             '(() => { "use strict";\n' + corpo_app + "\n})();\n")
 
 
-def pagina_portatile(index_html, script):
+def pagina_portatile(index_html, script, icona_png=None):
+    """La pagina della chiavetta. L'icona sta dentro la pagina (data URI): si vede nella
+    scheda del browser e nella schermata di caricamento anche se la pagina viene spostata."""
+    import base64
     import re
     h = re.sub(r'<script type="importmap">.*?</script>\s*', "", index_html, flags=re.S)
+    if icona_png:
+        uri = "data:image/png;base64," + base64.b64encode(icona_png).decode("ascii")
+        h = h.replace('href="./web/icona.png"', f'href="{uri}"').replace('src="./web/icona.png"', f'src="{uri}"')
     tag = re.search(r'<script type="module" src="[^"]*app\.js"></script>', h)
     if not tag:
         raise ValueError("index.html: non trovo lo script della pagina")
@@ -250,7 +297,9 @@ def esporta_chiavetta(atlante, dati, destinazione, solo_miniature=False, cartell
     script = unisci_script((dati / "lib" / "three.module.js").read_text(encoding="utf-8"),
                            (dati / "lib" / "OrbitControls.js").read_text(encoding="utf-8"),
                            (web / "app.js").read_text(encoding="utf-8"))
-    html = pagina_portatile((web / "index.html").read_text(encoding="utf-8"), script)
+    icona = web / "icona.png"
+    html = pagina_portatile((web / "index.html").read_text(encoding="utf-8"), script,
+                            icona.read_bytes() if icona.is_file() else None)
     # file da copiare: miniature e (se richieste) foto, prima la copia ritagliata
     F = {c: i for i, c in enumerate(d["campi"])}
     copie = []
@@ -290,6 +339,7 @@ def esporta_chiavetta(atlante, dati, destinazione, solo_miniature=False, cartell
     (dest / "dati" / "dati.js").write_text("window.DATI = " + json.dumps(d, ensure_ascii=False, separators=(",", ":"))
                                            + ";\n", encoding="utf-8")
     (dest / NOME_PAGINA_CHIAVETTA).write_text(html, encoding="utf-8")
+    icone_chiavetta(Path(destinazione).expanduser(), dest)
     n_foto = sum(1 for _, b in copie if b.parent.name == "foto")
     (dest / "LEGGIMI.txt").write_text(LEGGIMI_CHIAVETTA.format(
         versione=VERSIONE, riga="=" * (len(VERSIONE) + 37), copyright=COPYRIGHT, pagina=NOME_PAGINA_CHIAVETTA,
@@ -300,6 +350,28 @@ def esporta_chiavetta(atlante, dati, destinazione, solo_miniature=False, cartell
     print(f"Fatto: {nuove} immagini copiate ({len(copie) - nuove} già presenti).\n"
           f"Sulla chiavetta: doppio clic su «{NOME_PAGINA_CHIAVETTA}».")
     return dest
+
+
+def icone_chiavetta(radice, dest):
+    """Icona della chiavetta: autorun.inf (Windows; anche Ubuntu lo legge) e .xdg-volume-info (Linux).
+    Si scrivono solo nella cartella principale di una chiavetta (punto di montaggio) e senza
+    toccare un autorun.inf che non è nostro. Le icone vanno anche in dati/."""
+    for nome in ("via_lattea.ico", "via_lattea.png"):
+        sorgente = CARTELLA_PROGRAMMA / "web" / nome
+        if sorgente.is_file():
+            shutil.copyfile(sorgente, dest / "dati" / nome)
+    if not os.path.ismount(radice) or not (dest / "dati" / "via_lattea.ico").is_file():
+        return False
+    autorun = radice / "autorun.inf"
+    if autorun.exists() and NOME_CARTELLA_CHIAVETTA not in autorun.read_text(encoding="utf-8", errors="replace"):
+        print("autorun.inf esiste già e non è di Via Lattea 3D: lascio l'icona della chiavetta com'è.")
+        return False
+    autorun.write_text(f"[autorun]\r\nicon={NOME_CARTELLA_CHIAVETTA}\\dati\\via_lattea.ico\r\nlabel=Via Lattea 3D\r\n",
+                       encoding="ascii")
+    (radice / ".xdg-volume-info").write_text(
+        f"[XDG Volume Info]\nName=Via Lattea 3D\nIconFile={NOME_CARTELLA_CHIAVETTA}/dati/via_lattea.png\n", encoding="utf-8")
+    print("Icona della chiavetta impostata (si vede dopo averla tolta e rimessa).")
+    return True
 
 
 def importa_lista(file):
@@ -387,7 +459,7 @@ class Gestore(SimpleHTTPRequestHandler):
                 return self._json({"errore": "Programma Ricerca archivi FITS non trovato. Indica il percorso "
                                              "nell'Atlante Celeste (Opzioni -> Programma Ricerca archivi FITS)."})
             try:
-                subprocess.Popen(cmd, start_new_session=True)
+                subprocess.Popen(cmd, start_new_session=True, env=ambiente_pulito())
                 return self._json({"ok": True})
             except OSError as e:
                 return self._json({"errore": str(e)})
@@ -429,6 +501,14 @@ def main():
         salva_json(FILE_CONFIG, cfg)
     atlante = cartella_atlante(cfg)
     print(f"{NOME} {VERSIONE}  —  {COPYRIGHT}")
+    if not any(a in arg for a in ("--prepara", "--esporta-chiavetta")):
+        gia = gia_aperto()
+        if gia:                       # già in funzione (per esempio doppio clic sull'icona due volte)
+            print(f"Via Lattea 3D è già aperta: riapro la pagina {gia}")
+            if "--senza-browser" not in arg:
+                apri_browser(gia)
+            time.sleep(2)
+            return
     print(f"Atlante Celeste: {atlante}")
     if not (atlante / "oggetti.sqlite").exists():
         print("\nNon trovo il database dell'Atlante Celeste (oggetti.sqlite).\n"
@@ -462,7 +542,7 @@ def main():
     url = f"http://127.0.0.1:{porta}/"
     print(f"\nPagina 3D: {url}\n(Il browser si apre da solo. Per chiudere Via Lattea 3D: Ctrl+C qui.)")
     if "--senza-browser" not in arg:
-        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.8, lambda: apri_browser(url)).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -523,6 +603,8 @@ def autotest():
     base = f"http://127.0.0.1:{porta}"
     v(b"Via Lattea 3D" in urllib.request.urlopen(base + "/").read(), "pagina servita")
     v(len(urllib.request.urlopen(base + "/mini/M42.jpg").read()) > 100, "miniatura servita")
+    v(urllib.request.urlopen(base + "/web/icona.png").read()[:4] == b"\x89PNG", "icona della pagina servita")
+    v(gia_aperto() is not None, "programma già aperto riconosciuto")
     req = urllib.request.Request(base + "/api/lista", data=json.dumps({"nome": "M 42", "ra": 83.82, "dec": -5.39}).encode(),
                                  method="POST")
     v(json.loads(urllib.request.urlopen(req).read())["dentro"] is True, "lista da cercare")
@@ -540,6 +622,9 @@ def autotest():
         v("dati/dati.js" in pag and 'type="module"' not in pag and "importmap" not in pag, "pagina portatile senza moduli")
         v("const THREE = (() =>" in pag and "return { REVISION, Vector3 }" in pag, "Three.js unito nella pagina")
         v((dest / "dati" / "dati.js").read_text(encoding="utf-8").startswith("window.DATI = {"), "dati per la chiavetta")
+        v('rel="icon" type="image/png" href="data:image/png;base64,' in pag and "./web/icona.png" not in pag,
+          "icona dentro la pagina della chiavetta")
+        v((dest / "dati" / "via_lattea.ico").is_file(), "icona .ico nella cartella dati")
         v((dest / "dati" / "mini" / "M42.jpg").exists() and (dest / "dati" / "foto" / "M42.jpg").exists(),
           "miniatura e foto copiate")
     except Exception as e:

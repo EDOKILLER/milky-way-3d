@@ -1,4 +1,4 @@
-// VIA LATTEA 3D 1.5 - pagina 3D
+// VIA LATTEA 3D 1.6 - pagina 3D
 // © 2026 Edoardo Battistel
 // Unità della scena: 1 = 100 anni luce. Centro galattico nell'origine, disco nel piano XZ,
 // polo nord galattico verso +Y. Il Sole sta a R0 dal centro, sull'asse +X.
